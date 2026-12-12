@@ -1,7 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Генератор залипалок</title>
-<meta name="claude:search" content="Генератор залипалок: вертикальные зацикленные анимации для коротких роликов. Шарик пробивает вращающиеся кольца, фигуры падают по шахте с шипами, гипнотическая спираль. Пресеты, ползунки, случайная настройка, полный экран для записи экрана. Похоже на oddly satisfying, Shorts, TikTok.">
-<meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: ряд карточек-пресетов сверху; под ним вертикальная сцена 9:16 слева и панель настроек справа */
 :root{
@@ -39,6 +41,7 @@ h1{font-family:var(--font-head);font-size:1.1rem;font-weight:600;margin:0;text-w
 #wrap:fullscreen{background:#000;align-items:center}
 #wrap:fullscreen #stage{height:100vh;width:auto;max-width:100vw;border-radius:0}
 canvas{display:block;width:100%;height:100%}
+.rs{min-height:1.2em;text-align:center;color:var(--muted);font-size:.82rem}
 .bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 button.b{font:inherit;font-weight:600;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
 button.b:hover,.card:hover{border-color:var(--accent)}
@@ -63,6 +66,8 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap">
 
+</head>
+<body>
 <div class="app">
   <h1>Генератор залипалок</h1>
   <div class="cards" id="cards"></div>
@@ -75,7 +80,10 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
         <button class="b" id="again">Заново</button>
         <button class="b" id="play">Пауза</button>
         <button class="b" id="fs">На весь экран</button>
+        <button class="b" id="rec" hidden>Записать до побега шарика</button>
+        <button class="b primary" id="dl" hidden>Скачать .webm</button>
       </div>
+      <div class="rs" id="recst" aria-live="polite"></div>
     </div>
     <aside>
       <h2 id="sname"></h2>
@@ -175,7 +183,7 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
         P('gap','Размер прохода °',20,140,1,o.gap||(brk?50:62),{rand:1}),
         P('speed','Скорость вращения',0,4,0.05,o.speed||1.1,{re:1,rand:1}),
         P('grav','Гравитация',0,1600,10,o.grav||700,{rand:1}),
-        P('bounce','Упругость',0.5,1.1,0.01,0.93),
+        P('bounce','Упругость',0.5,1.1,0.01,o.bounce||0.93),
         P('ballr','Размер шарика',2,14,1,o.ballr||8,{re:1}),
         P('trail','Шлейф',0,60,1,26),
         P('brk','Когда кольцо осыпается',0,2,1,brk?1:2,{opt:['никогда','при ударе','при проходе шарика']}),
@@ -205,6 +213,7 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
           s.parts.push({R:r.R,a:a0,da:TAU/k*.85,ox:0,oy:0,vx:Math.cos(mid)*sp+rnd(-30,30),vy:Math.sin(mid)*sp-rnd(0,90),w:rnd(-2,2),life:1.5,i:s.rings.indexOf(r)});
         }
       },
+      fin:function(){return !!(this.s.done&&this.s.dt>=1.0)},
       step:function(dt,p){
         var s=this.s, b=s.ball, gh=p.gap*Math.PI/360, i, r;
         s.hold=Math.max(0,s.hold-dt);
@@ -293,6 +302,7 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
       s.L=L; s.R=R; s.padY=fy; s.padW=padW; s.top=top;
       s.balls=[]; s.queue=[0]; s.total=1; s.t=0; s.end=0;
     },
+    fin:function(){return this.s.end>=1.0},
     spawn:function(p){
       var s=this.s;
       s.balls.push({x:CX+rnd(-110,110),y:s.top-10,vx:rnd(-40,40),vy:0,r:p.size,ang:rnd(0,TAU),w:rnd(-4,4)});
@@ -343,7 +353,7 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
 
   /* ---------- сцена: спираль (густые тонкие кольца с дырками) ---------- */
   var spiral=ringsScene('spiral','Спираль-гипноз','Густые тонкие кольца с дырками. Мелкий шарик пролетает через дырки, пройденные кольца осыпаются, и вращение разворачивается.',false,
-    {count:30,thick:2,gap:22,ballr:3,hue:0,shift:-60,glow:5,speed:0.9,grav:500,
+    {count:30,thick:2,gap:40,ballr:3,hue:290,shift:-77,glow:5,speed:0.9,grav:500,
      icon:'<path d="M24 24 a3 3 0 0 1 6 0 a6 6 0 0 1 -12 0 a9 9 0 0 1 18 0 a12 12 0 0 1 -24 0 a15 15 0 0 1 30 0"/>'});
 
   var scenes=[
@@ -351,8 +361,8 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
     ringsScene('rings','Шарик в кольцах','Шарик с гравитацией бьётся о вращающиеся кольца и вылетает наружу через просветы, пройденные кольца осыпаются.',false),
     shaft
   ];
-  var G=[P('tspeed','Скорость времени',0.25,2.5,0.05,1)];
-  var gp={tspeed:1};
+  var G=[P('tspeed','Скорость времени',0.25,2.5,0.05,1),P('recsec','Максимум записи, с',10,600,5,300)];
+  var gp={tspeed:1,recsec:300};
 
   /* ---------- панель ---------- */
   var cur=null, playing=true;
@@ -418,6 +428,51 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
     }catch(e){}
   });
 
+  /* ---------- запись ролика ---------- */
+  var dls=null, rec={mr:null,chunks:[],t0:0,tm:null,blob:null,on:false};
+  function setStatus(t){$('recst').textContent=t}
+  function pickMime(){
+    var c=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    for(var i=0;i<c.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(c[i])) return c[i];
+    return '';
+  }
+  function stopRec(){ if(rec.mr&&rec.mr.state!=='inactive') rec.mr.stop() }
+  function startRec(){
+    if(!window.MediaRecorder||!cv.captureStream){setStatus('Этот браузер не умеет записывать видео');return}
+    cur.init(cur.p); playing=true; $('play').textContent='Пауза';
+    var mime=pickMime(), stream=cv.captureStream(60);
+    rec.chunks=[]; rec.blob=null; $('dl').hidden=true;
+    try{rec.mr=new MediaRecorder(stream,{mimeType:mime||undefined,videoBitsPerSecond:5000000})}catch(e){rec.mr=new MediaRecorder(stream)}
+    rec.mr.ondataavailable=function(e){if(e.data&&e.data.size) rec.chunks.push(e.data)};
+    rec.mr.onstop=function(){
+      clearInterval(rec.tm); rec.on=false; rec.blob=new Blob(rec.chunks,{type:'video/webm'});
+      $('rec').textContent='Записать до побега шарика';
+      if(rec.blob.size>0){setStatus('Готово, '+(rec.blob.size/1048576).toFixed(1)+' МБ. Нажмите «Скачать».'); $('dl').hidden=false}
+      else setStatus('Запись получилась пустой, попробуйте ещё раз');
+    };
+    rec.mr.start(250); rec.on=true; rec.t0=performance.now(); $('rec').textContent='Остановить запись';
+    rec.tm=setInterval(function(){
+      var t=(performance.now()-rec.t0)/1000; setStatus('Запись пути шарика: '+t.toFixed(0)+' с (стоп сам, когда шарик выберется)');
+      if(t>=gp.recsec) stopRec();
+    },200);
+  }
+  $('rec').addEventListener('click',function(){ if(rec.on) stopRec(); else startRec() });
+  $('dl').addEventListener('click',function(){
+    if(!dls||!rec.blob) return;
+    dls.save({filename:'zalipalka-'+cur.id+'.webm',data:rec.blob}).then(function(){setStatus('Ролик сохранён')}).catch(function(e){
+      var c=e&&e.code;
+      setStatus(c==='declined'?'Сохранение отменено':c==='host_unavailable'?'Это приложение не умеет сохранять файлы, откройте страницу в браузере':'Не удалось сохранить файл ('+(c||'ошибка')+')');
+    });
+  });
+  (function(){
+    // Обычный браузер: сохраняем файл через временную ссылку
+    dls={save:function(r){return new Promise(function(res,rej){
+      try{var u=URL.createObjectURL(r.data),a=document.createElement('a');a.href=u;a.download=r.filename;
+        document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},5000);res({status:'saved'})}
+      catch(e){rej({code:'unavailable'})}})}};
+    $('rec').hidden=false;
+  })();
+
   /* ---------- цикл ---------- */
   function resize(){
     var w=stage.getBoundingClientRect().width, dpr=Math.min(window.devicePixelRatio||1,2);
@@ -435,6 +490,7 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
     ctx.setTransform(scale,0,0,scale,0,0);
     ctx.shadowBlur=0; ctx.fillStyle='#05030a'; ctx.fillRect(0,0,LW,LH);
     cur.draw(cur.p);
+    if(rec.on&&cur.fin&&cur.fin()) stopRec();
     requestAnimationFrame(frame);
   }
   if('ResizeObserver' in window) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize',resize);
@@ -444,5 +500,5 @@ hr{border:0;border-top:1px solid var(--line);width:100%;margin:2px 0}
   resize(); select(0); requestAnimationFrame(frame);
 })();
 </script>
-
-</body></html>
+</body>
+</html>
